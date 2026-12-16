@@ -18,25 +18,21 @@ is nothing to `brew install` and no terminal step.
 
 ## Install
 
-Use the built DMG:
+Download the latest disk image from
+[**Releases**](https://github.com/notayu3h/quest-completer/releases/latest)
+(`Quest-Completer-v1.1.dmg`, 86 MB), open it, and drag **Quest Completer** onto
+**Applications**. The image is universal (Apple silicon + Intel) and has the Node runtime
+inside it, so those 86 MB are the whole download.
 
-```
-open "dist/Quest Completer.dmg"
-```
-
-Drag **Quest Completer** onto Applications. It is ad-hoc signed (no Apple Developer ID), so if
-macOS calls it "unidentified developer" or "damaged" after a download, either right-click the
-app and choose **Open** once, or clear the quarantine flag:
+The app is ad-hoc signed (there is no Apple Developer ID), so if macOS calls it "unidentified
+developer" or "damaged" after a download, either right-click the app and choose **Open** once,
+or clear the quarantine flag:
 
 ```
 xattr -dr com.apple.quarantine "/Applications/Quest Completer.app"
 ```
 
-Or run the copy you built from source:
-
-```
-open "Quest Completer.app"
-```
+Rebuild it yourself instead: see **Build from source** below.
 
 ## Build from source
 
