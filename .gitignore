@@ -1,0 +1,8 @@
+# build output
+Quest Completer.app/
+dist/
+build/
+games/
+
+# macOS
+.DS_Store

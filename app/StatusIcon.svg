@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36">
+  <!-- Monochrome menu-bar template: the app gamepad + completion badge. -->
+  <defs>
+    <mask id="m">
+      <g fill="#fff" transform="translate(0 -1.5)">
+        <rect x="4.5" y="9" width="27" height="13.4" rx="6.7"/>
+        <rect x="2.6" y="10.6" width="10" height="14.6" rx="5" transform="rotate(18 7.6 17.9)"/>
+        <rect x="23.4" y="10.6" width="10" height="14.6" rx="5" transform="rotate(-18 28.4 17.9)"/>
+      </g>
+      <g fill="#000" transform="translate(0 -1.5)">
+        <rect x="10.7" y="13.2" width="2.1" height="6.2" rx="0.9"/>
+        <rect x="8.6" y="15.2" width="6.2" height="2.1" rx="0.9"/>
+        <circle cx="24.1" cy="14.9" r="1.05"/>
+        <circle cx="26.4" cy="17.2" r="1.05"/>
+        <circle cx="24.1" cy="19.5" r="1.05"/>
+        <circle cx="21.8" cy="17.2" r="1.05"/>
+      </g>
+      <!-- badge: clear gap, solid disc, cut-out check -->
+      <circle cx="26.6" cy="25.4" r="8.4" fill="#000" transform="translate(-1.2 -2)"/>
+      <circle cx="25.4" cy="23.4" r="6.2" fill="#fff"/>
+      <path d="M 22.4 23.5 L 24.6 25.7 L 28.5 21.2" fill="none" stroke="#000" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect x="2" y="2" width="32" height="32" fill="#000" mask="url(#m)"/>
+</svg>

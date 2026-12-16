@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quest Completer</title>
+<style>
+  :root {
+    --bg: #0e0f13;
+    --panel: #16181f;
+    --panel-2: #1c1f28;
+    --line: #262a35;
+    --text: #e9ebf1;
+    --muted: #8b93a7;
+    --faint: #6b7385;
+    --accent: #5865f2;
+    --accent-soft: #5865f233;
+    --ok: #3ba55d;
+    --ok-soft: #3ba55d26;
+    --warn: #faa61a;
+    --bad: #f26d6d;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -10%, #1b1e2b 0%, var(--bg) 60%);
+    color: var(--text);
+    font: 13px/1.45 var(--font);
+    -webkit-font-smoothing: antialiased;
+    display: flex; flex-direction: column;
+    user-select: none;
+    overflow: hidden;
+  }
+  [hidden] { display: none !important; }
+  button { font: inherit; }
+
+  header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 28px 24px 12px;
+  }
+  header .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--muted); box-shadow: 0 0 0 3px #ffffff0d;
+    transition: background .3s, box-shadow .3s;
+  }
+  body.has-games header .dot { background: var(--ok); box-shadow: 0 0 0 3px #3ba55d26; }
+  h1 { font-size: 13px; font-weight: 590; letter-spacing: .01em; }
+  .sub { color: var(--muted); font-size: 11.5px; margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  .ghost {
+    display: inline-flex; align-items: center; gap: 5px;
+    color: var(--muted); background: #ffffff06; border: 1px solid #ffffff12;
+    border-radius: 999px; padding: 3px 9px 3px 7px; font-size: 11px; cursor: pointer;
+    transition: color .15s, background .15s, border-color .15s;
+  }
+  .ghost:hover { color: var(--text); background: #ffffff0d; border-color: #ffffff20; }
+  .ghost .warn-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); display: none; }
+  .ghost.attention .warn-dot { display: block; }
+
+  .banner {
+    margin: 0 24px 2px; padding: 8px 10px 8px 12px;
+    display: flex; align-items: center; gap: 8px;
+    background: #faa61a14; border: 1px solid #faa61a33; border-radius: 10px;
+    color: #f0c987; font-size: 11.5px;
+  }
+  .banner .txt { flex: 1; }
+  .banner button {
+    color: #ffd591; background: #faa61a22; border: 1px solid #faa61a44;
+    border-radius: 7px; padding: 3px 9px; font-size: 11px; cursor: pointer;
+  }
+  .banner button:hover { background: #faa61a33; }
+
+  main { flex: 1; padding: 0 24px 24px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+
+  .running { display: none; flex-direction: column; gap: 8px; max-height: 44%; overflow-y: auto; padding-right: 2px; }
+  body.has-games .running { display: flex; }
+  .game {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px 11px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .game .top { display: flex; align-items: center; gap: 10px; }
+  .game .name { font-weight: 560; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .game .time { font: 11.5px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .game .kill {
+    background: none; border: 0; color: #7d8698; cursor: pointer; font-size: 15px;
+    line-height: 1; padding: 2px 4px; border-radius: 6px; transition: color .15s, background .15s;
+  }
+  .game .kill:hover { color: #ff9b9b; background: #ff4d4d1a; }
+  .game .exe { color: var(--muted); font: 10.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .game .bar { height: 4px; border-radius: 2px; background: #ffffff12; overflow: hidden; }
+  .game .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #7f8cff); transition: width .9s linear; }
+
+  .picker { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; }
+  .search { position: relative; }
+  .search svg { position: absolute; left: 12px; top: 11px; opacity: .45; }
+  input[type=search] {
+    width: 100%; padding: 10px 12px 10px 34px;
+    background: var(--panel); color: var(--text);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    font: inherit; outline: none;
+    transition: border-color .15s, box-shadow .15s, background .15s;
+  }
+  input[type=search]::placeholder { color: var(--faint); }
+  input[type=search]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); background: var(--panel-2); }
+
+  .list {
+    flex: 1; min-height: 60px; overflow-y: auto;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .list:empty { display: none; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #ffffff08; cursor: pointer; }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: #ffffff05; }
+  .row[aria-selected=true] { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+  .row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .exe { color: var(--muted); font: 11px/1 var(--mono); white-space: nowrap; }
+  .chip {
+    font: 10px/1 var(--mono); text-transform: uppercase; letter-spacing: .06em;
+    padding: 3px 6px; border-radius: 5px; color: var(--muted);
+    background: #ffffff0a; border: 1px solid #ffffff0f;
+  }
+  .chip.mac { color: #7ee2a8; background: #3ba55d1f; border-color: #3ba55d33; }
+  .chip.on { color: #a9b3ff; background: #5865f22b; border-color: #5865f24d; }
+  .empty { color: var(--muted); padding: 14px; font-size: 12px; }
+
+  .controls { display: flex; align-items: center; gap: 8px; }
+  .segs { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 2px; }
+  .segs button {
+    color: var(--muted); background: none; border: 0; cursor: pointer;
+    padding: 6px 11px; border-radius: 8px; transition: background .15s, color .15s;
+  }
+  .segs button[aria-pressed=true] { background: var(--panel-2); color: var(--text); box-shadow: 0 1px 2px #00000055; }
+  .segs button:hover { color: var(--text); }
+  .spacer { flex: 1; }
+  button.play {
+    font-weight: 560; color: #fff; background: var(--accent);
+    border: 0; border-radius: 10px; padding: 9px 20px; cursor: pointer;
+    transition: transform .12s, filter .15s, opacity .15s;
+  }
+  button.play:hover { filter: brightness(1.1); }
+  button.play:active { transform: scale(.98); }
+  button.play:disabled { opacity: .4; cursor: default; }
+
+  footer { padding: 0 24px 18px; color: var(--faint); font-size: 11px; }
+
+  /* ---------------------------------------------------------------- setup wizard */
+  .backdrop {
+    position: fixed; inset: 0; z-index: 20;
+    background: #07080bd9; backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    animation: fade .16s ease-out;
+  }
+  @keyframes fade { from { opacity: 0; } }
+  .wizard {
+    position: relative; width: min(520px, 100%); max-height: 100%; overflow-y: auto;
+    background: linear-gradient(180deg, #1a1d27 0%, #15171f 100%);
+    border: 1px solid #303546; border-radius: 16px;
+    box-shadow: 0 24px 70px #000000a8;
+    padding: 24px 24px 20px;
+  }
+  .wizard .close {
+    position: absolute; top: 12px; right: 12px;
+    width: 26px; height: 26px; border-radius: 8px; border: 0; background: none;
+    color: var(--muted); font-size: 17px; line-height: 1; cursor: pointer;
+  }
+  .wizard .close:hover { color: var(--text); background: #ffffff0d; }
+  .wiz-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 18px; }
+  .wiz-mark {
+    flex: none; width: 46px; height: 46px; border-radius: 12px;
+    background: linear-gradient(160deg, #7d89ff, #3f47c4);
+    display: grid; place-items: center; box-shadow: inset 0 0 0 1px #ffffff26, 0 8px 20px #1b1f6e66;
+  }
+  .wiz-head h2 { font-size: 16px; font-weight: 620; letter-spacing: -.01em; margin-bottom: 3px; }
+  .wiz-head p { color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+  .checks { display: flex; flex-direction: column; gap: 8px; }
+  .check {
+    display: flex; align-items: center; gap: 10px;
+    background: #ffffff05; border: 1px solid #ffffff0d; border-radius: 11px;
+    padding: 9px 10px 9px 12px;
+  }
+  .check .mark {
+    flex: none; width: 20px; height: 20px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 11px; font-weight: 700;
+  }
+  .check[data-state=ok] .mark { background: var(--ok-soft); color: #7ee2a8; }
+  .check[data-state=bad] .mark { background: #f26d6d22; color: #ff9b9b; }
+  .check[data-state=info] .mark { background: #ffffff0d; color: var(--muted); }
+  .check .body { flex: 1; min-width: 0; }
+  .check .ttl { font-size: 12.5px; font-weight: 540; }
+  .check .det { color: var(--muted); font-size: 11px; margin-top: 1px; overflow-wrap: anywhere; }
+  .check .act {
+    flex: none; color: var(--text); background: #ffffff0d; border: 1px solid #ffffff1a;
+    border-radius: 8px; padding: 5px 10px; font-size: 11.5px; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .check .act:hover { background: #ffffff17; border-color: #ffffff2c; }
+
+  .test-box {
+    margin-top: 12px; padding: 12px;
+    background: #0f1118; border: 1px solid #242938; border-radius: 12px;
+  }
+  .test-box .row1 { display: flex; align-items: center; gap: 10px; }
+  .test-box .txt { flex: 1; min-width: 0; }
+  .test-box .ttl { font-size: 12.5px; font-weight: 540; }
+  .test-box .det { color: var(--muted); font-size: 11px; margin-top: 2px; line-height: 1.45; }
+  .test-box button {
+    flex: none; color: #fff; background: #2a2f45; border: 1px solid #3b4260;
+    border-radius: 9px; padding: 7px 12px; font-size: 12px; font-weight: 540; cursor: pointer;
+  }
+  .test-box button:hover:not(:disabled) { background: #343a56; }
+  .test-box button:disabled { opacity: .45; cursor: default; }
+  .test-box[data-phase=detected] { border-color: #3ba55d55; background: #10201733; }
+  .test-box[data-phase=timeout] .det, .test-box[data-phase=unverified] .det { color: #edc27e; }
+  .test-box[data-phase=error] .det { color: #ff9b9b; }
+  .spinner {
+    flex: none; width: 16px; height: 16px; border-radius: 50%;
+    border: 2px solid #ffffff1f; border-top-color: var(--accent);
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .wiz-foot { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+  .wiz-foot .fine { flex: 1; color: var(--faint); font-size: 11px; line-height: 1.45; }
+  .wiz-foot .play { padding: 8px 18px; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    z-index: 30; max-width: 84%;
+    background: #20242f; color: var(--text); border: 1px solid #343b4d;
+    border-radius: 10px; padding: 8px 14px; font-size: 12px;
+    box-shadow: 0 12px 30px #00000088;
+    animation: rise .18s ease-out;
+  }
+  .toast.bad { border-color: #f26d6d55; color: #ffb4b4; }
+  .toast.ok { border-color: #3ba55d55; color: #9ce7b8; }
+  @keyframes rise { from { opacity: 0; transform: translate(-50%, 6px); } }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<header>
+  <span class="dot"></span>
+  <h1>Quest Completer</h1>
+  <button class="ghost" id="setupBtn" title="Setup &amp; diagnostics">
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7"/></svg>
+    Setup
+    <span class="warn-dot"></span>
+  </button>
+  <span class="sub" id="status">idle</span>
+</header>
+
+<div class="banner" id="banner" hidden>
+  <span class="txt" id="bannerTxt"></span>
+  <button id="bannerBtn"></button>
+</div>
+
+<main>
+  <section class="running" id="running"></section>
+
+  <section class="picker">
+    <div class="search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="q" placeholder="Search a game — Zenless Zone Zero, Minecraft, Dota 2…" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="list" id="list" role="listbox"></div>
+    <div class="controls">
+      <div class="segs" id="segs">
+        <button data-min="5">5m</button>
+        <button data-min="15" aria-pressed="true">15m</button>
+        <button data-min="30">30m</button>
+        <button data-min="60">60m</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="play" id="play" disabled>Play</button>
+    </div>
+  </section>
+</main>
+
+<footer>Multiple games can run at once — each one is tracked separately. Discord → Settings → Game Activity must be on.</footer>
+
+<div class="backdrop" id="modal" hidden>
+  <div class="wizard" role="dialog" aria-modal="true" aria-labelledby="wizTitle">
+    <button class="close" id="wizClose" aria-label="Close">×</button>
+    <div class="wiz-head">
+      <div class="wiz-mark" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M7.2 8.2h9.6c1.9 0 3.4 1.5 3.4 3.4l-.5 4.1c-.2 1.6-1.5 2.8-3.1 2.8-1 0-1.9-.5-2.5-1.2l-.9-1.1H10.8l-.9 1.1c-.6.8-1.5 1.2-2.5 1.2-1.6 0-2.9-1.2-3.1-2.8l-.5-4.1c0-1.9 1.5-3.4 3.4-3.4Z" fill="#fff"/><path d="M8.1 10.6v3M6.6 12.1h3" stroke="#5865f2" stroke-width="1.5" stroke-linecap="round"/><circle cx="15.6" cy="11.2" r=".95" fill="#5865f2"/><circle cx="17.2" cy="12.9" r=".95" fill="#5865f2"/></svg>
+      </div>
+      <div>
+        <h2 id="wizTitle">Set up Quest Completer</h2>
+        <p>Quests are counted by your own Discord client. These checks make sure it will notice the games.</p>
+      </div>
+    </div>
+
+    <div class="checks" id="checks"></div>
+
+    <div class="test-box" id="testBox" data-phase="idle">
+      <div class="row1">
+        <div class="txt">
+          <div class="ttl" id="testTitle">Detection test</div>
+          <div class="det" id="testDet">Plays a fake game for a few seconds and confirms macOS registers it as a running app.</div>
+        </div>
+        <button id="testBtn">Run test</button>
+      </div>
+    </div>
+
+    <div class="wiz-foot">
+      <span class="fine">Requirements: macOS 11+ and the Discord desktop app. Everything else is bundled — no Node, no token, no mods.</span>
+      <button class="play" id="wizDone">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const listEl = $('#list'), qEl = $('#q'), playEl = $('#play'), runningEl = $('#running');
+let matches = [], sel = 0, minutes = 15;
+let state = { games: [] };
+let setupState = null;
+let lastGames = new Map();
+let stopping = new Set();
+let toastTimer = null;
+
+const mmss = s => {
+  s = Math.max(0, Math.round(s));
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+};
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function toast(msg, kind = '') {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = 'toast ' + kind;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 3600);
+}
+
+// ---------------------------------------------------------------- game picker
+
+function renderSearch() {
+  const busy = new Set(state.games.map(g => g.id));
+  if (!matches.length) {
+    listEl.innerHTML = '<div class="empty">No game matches that name. Try a shorter search.</div>';
+  } else {
+    listEl.innerHTML = matches.map((g, i) => `
+      <div class="row" role="option" aria-selected="${i === sel}" data-i="${i}">
+        <span class="nm">${esc(g.name)}</span>
+        <span class="exe">${esc(g.exe)}</span>
+        ${busy.has(g.id) ? '<span class="chip on">live</span>' : `<span class="chip ${g.mac ? 'mac' : ''}">${g.mac ? 'mac' : 'win'}</span>`}
+      </div>`).join('');
+  }
+  playEl.disabled = !matches.length;
+  const active = listEl.children[sel];
+  if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+}
+
+// One DOM node per running game, updated in place so bars animate smoothly.
+function renderRunning() {
+  const ids = state.games.map(g => g.id);
+  document.body.classList.toggle('has-games', ids.length > 0);
+  for (const node of [...runningEl.children]) {
+    if (!ids.includes(node.dataset.id)) node.remove();
+  }
+  state.games.forEach((g, i) => {
+    let node = runningEl.querySelector(`[data-id="${CSS.escape(g.id)}"]`);
+    if (!node) {
+      node = document.createElement('div');
+      node.className = 'game';
+      node.dataset.id = g.id;
+      node.innerHTML = `
+        <div class="top">
+          <span class="name"></span>
+          <span class="time"></span>
+          <button class="kill" title="Stop" aria-label="Stop">×</button>
+        </div>
+        <div class="exe"></div>
+        <div class="bar"><i></i></div>`;
+      node.querySelector('.kill').addEventListener('click', () => stopGame(g.id));
+      runningEl.appendChild(node);
+    }
+    node.querySelector('.name').textContent = g.game;
+    node.querySelector('.exe').textContent = g.exe + ' · ' + (g.kind === 'bundle' ? 'mac app' : 'exe');
+    node.querySelector('.time').textContent = mmss(g.remaining) + ' left';
+    node.querySelector('.bar > i').style.width = Math.min(100, (g.elapsed / g.seconds) * 100) + '%';
+    if (runningEl.children[i] !== node) runningEl.insertBefore(node, runningEl.children[i] || null);
+  });
+
+  const n = state.games.length;
+  $('#status').textContent = n === 0 ? 'idle'
+    : n === 1 ? `${mmss(state.games[0].remaining)} left`
+    : `${n} running`;
+  renderSearch();
+}
+
+async function searchNow() {
+  const r = await fetch('/api/search?q=' + encodeURIComponent(qEl.value));
+  matches = await r.json();
+  sel = 0;
+  renderSearch();
+}
+
+listEl.addEventListener('click', e => {
+  const row = e.target.closest('.row');
+  if (!row) return;
+  sel = Number(row.dataset.i);
+  renderSearch();
+  start();
+});
+
+qEl.addEventListener('input', searchNow);
+qEl.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(matches.length - 1, sel + 1); renderSearch(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); renderSearch(); }
+  else if (e.key === 'Enter') { e.preventDefault(); start(); }
+});
+
+$('#segs').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  minutes = Number(b.dataset.min);
+  [...e.currentTarget.children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+});
+
+async function start() {
+  const game = matches[sel];
+  if (!game) return;
+  playEl.disabled = true;
+  try {
+    const r = await fetch('/api/play', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: game.id, minutes }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || 'could not start ' + game.name);
+    apply(data);
+    toast(`${game.name} is running for ${minutes} min`, 'ok');
+  } catch (e) {
+    toast(e.message || String(e), 'bad');
+  }
+  searchNow();
+}
+
+async function stopGame(id) {
+  stopping.add(id);
+  try {
+    apply(await (await fetch('/api/stop', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id }),
+    })).json());
+  } catch (e) {
+    toast('Could not stop the game', 'bad');
+  }
+  searchNow();
+}
+
+function apply(next) {
+  if (!next || !Array.isArray(next.games)) return;
+  const nextIds = new Set(next.games.map(g => g.id));
+  for (const [id, old] of lastGames) {
+    if (!nextIds.has(id) && !stopping.has(id) && old.remaining <= 1.5) {
+      toast(`${old.game} finished — the quest should be credited`, 'ok');
+    }
+  }
+  for (const id of stopping) if (!nextIds.has(id)) stopping.delete(id);
+  lastGames = new Map(next.games.map(g => [g.id, g]));
+  state = next;
+  renderRunning();
+}
+
+async function tick() {
+  try {
+    apply(await (await fetch('/api/state')).json());
+  } catch {
+    $('#status').textContent = 'engine offline';
+  }
+}
+
+// ---------------------------------------------------------------- setup wizard
+
+function checkRow(stateName, mark, title, detail, action) {
+  return `
+    <div class="check" data-state="${stateName}">
+      <span class="mark">${mark}</span>
+      <div class="body">
+        <div class="ttl">${esc(title)}</div>
+        ${detail ? `<div class="det">${esc(detail)}</div>` : ''}
+      </div>
+      ${action ? `<button class="act" data-open="${esc(action.open)}">${esc(action.label)}</button>` : ''}
+    </div>`;
+}
+
+function renderSetup() {
+  if (!setupState) return;
+  const s = setupState;
+  const d = s.discord;
+
+  $('#setupBtn').classList.toggle('attention', s.firstRun || !d.installed || !d.running);
+
+  // banner (only when the wizard is closed)
+  const banner = $('#banner');
+  if (!$('#modal').hidden) {
+    banner.hidden = true;
+  } else if (!d.installed) {
+    banner.hidden = false;
+    $('#bannerTxt').textContent = 'Discord was not found on this Mac. Quests need the Discord desktop app.';
+    $('#bannerBtn').textContent = 'Download Discord';
+    $('#bannerBtn').dataset.open = 'download';
+  } else if (!d.running) {
+    banner.hidden = false;
+    $('#bannerTxt').textContent = 'Discord isn’t running. Open it so quests can count.';
+    $('#bannerBtn').textContent = 'Open Discord';
+    $('#bannerBtn').dataset.open = 'discord';
+  } else {
+    banner.hidden = true;
+  }
+
+  // wizard rows
+  const rows = [];
+  rows.push(checkRow(
+    d.installed ? 'ok' : 'bad',
+    d.installed ? '✓' : '!',
+    'Discord desktop app',
+    d.installed ? `Installed${d.version ? ' · v' + d.version : ''}` : 'Not found in Applications',
+    d.installed ? null : { open: 'download', label: 'Download' },
+  ));
+  rows.push(checkRow(
+    d.running ? 'ok' : 'bad',
+    d.running ? '✓' : '!',
+    'Discord is open',
+    d.running ? 'Running' : 'Open the app and sign in — quests only count while it is open.',
+    d.running || !d.installed ? null : { open: 'discord', label: 'Open Discord' },
+  ));
+  rows.push(checkRow(
+    'info', 'i',
+    'Game Activity is visible',
+    'In Discord: Settings → Game Activity → turn on “Display currently running game as status message”.',
+    d.installed ? { open: 'discord', label: 'Open Discord' } : null,
+  ));
+  rows.push(checkRow(
+    'ok', '✓',
+    'Runtime',
+    `${s.runtime.bundled ? 'Bundled' : 'System'} Node ${s.runtime.version} · ${s.catalog.toLocaleString()} detectable games`,
+    null,
+  ));
+  $('#checks').innerHTML = rows.join('');
+
+  // detection test box
+  const t = s.test;
+  const box = $('#testBox'), btn = $('#testBtn'), title = $('#testTitle'), det = $('#testDet');
+  btn.disabled = false;
+  if (!t) {
+    box.dataset.phase = 'idle';
+    title.textContent = 'Detection test';
+    det.textContent = 'Plays a fake game for a few seconds and confirms macOS registers it as a running app.';
+    btn.textContent = 'Run test';
+  } else if (t.phase === 'running') {
+    box.dataset.phase = 'running';
+    title.textContent = `Pretending to be ${t.game}…`;
+    det.textContent = `Waiting for macOS to register the game — up to ${t.timeout} s.`;
+    btn.textContent = 'Testing…';
+    btn.disabled = true;
+  } else if (t.phase === 'detected') {
+    box.dataset.phase = 'detected';
+    title.textContent = '✓ Detection works';
+    det.textContent = `${t.message}${t.detectedAfter ? ` Registered in ${Math.max(1, Math.round(t.detectedAfter))} s.` : ''} Discord should show ${t.game} on your profile while it runs.`;
+    btn.textContent = 'Run again';
+  } else if (t.phase === 'timeout' || t.phase === 'unverified') {
+    box.dataset.phase = t.phase;
+    title.textContent = 'Not confirmed';
+    det.textContent = t.message || '';
+    btn.textContent = 'Try again';
+  } else {
+    box.dataset.phase = 'error';
+    title.textContent = 'Test failed to run';
+    det.textContent = t.message || '';
+    btn.textContent = 'Try again';
+  }
+}
+
+async function refreshSetup() {
+  try {
+    setupState = await (await fetch('/api/setup')).json();
+    renderSetup();
+  } catch {}
+}
+
+function openSetup() {
+  $('#modal').hidden = false;
+  refreshSetup();
+  scheduleSetupPoll();
+}
+
+function closeSetup() {
+  $('#modal').hidden = true;
+  renderSetup();
+  scheduleSetupPoll();
+}
+
+function scheduleSetupPoll() {
+  clearInterval(setupTimer);
+  const modalOpen = !$('#modal').hidden;
+  setupTimer = setInterval(refreshSetup, modalOpen ? 1000 : 8000);
+}
+let setupTimer = null;
+
+$('#setupBtn').addEventListener('click', openSetup);
+$('#wizClose').addEventListener('click', closeSetup);
+$('#modal').addEventListener('click', e => { if (e.target === $('#modal')) closeSetup(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('#modal').hidden) closeSetup();
+});
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('[data-open]');
+  if (!btn) return;
+  const target = btn.dataset.open;
+  fetch('/api/setup/open', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ target }),
+  }).then(() => setTimeout(refreshSetup, 1500));
+});
+
+$('#testBtn').addEventListener('click', async () => {
+  $('#testBtn').disabled = true;
+  try {
+    setupState = await (await fetch('/api/setup/test', { method: 'POST' })).json();
+    renderSetup();
+  } catch (e) {
+    toast('Could not start the test', 'bad');
+  }
+});
+
+$('#wizDone').addEventListener('click', async () => {
+  try {
+    setupState = await (await fetch('/api/setup/complete', { method: 'POST' })).json();
+  } catch {}
+  closeSetup();
+  toast('Setup saved — pick a game to begin', 'ok');
+});
+
+// ---------------------------------------------------------------- boot
+
+(async () => {
+  await Promise.all([searchNow(), tick()]);
+  try {
+    setupState = await (await fetch('/api/setup')).json();
+    renderSetup();
+    // Auto-open only when it is actually needed: first launch, or Discord missing.
+    if (setupState.firstRun || !setupState.discord.installed) openSetup();
+    else scheduleSetupPoll();
+  } catch {
+    scheduleSetupPoll();
+  }
+  setInterval(tick, 1000);
+})();
+</script>
+</html>
